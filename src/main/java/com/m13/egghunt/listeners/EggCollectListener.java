@@ -9,8 +9,6 @@ import com.m13.egghunt.models.Prize;
 import com.nexomc.nexo.api.NexoFurniture;
 import com.nexomc.nexo.api.events.furniture.NexoFurnitureBreakEvent;
 import com.nexomc.nexo.api.events.furniture.NexoFurnitureInteractEvent;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
@@ -91,12 +89,11 @@ public class EggCollectListener implements Listener {
         if (egg == null) return;
 
         if (egg.hasClaimed(player.getUniqueId())) {
+            // Fallback: re-send the claimed-visual packet in case the client
+            // reverted to the unclaimed texture after a chunk/world reload.
+            var visuals = plugin.getEggVisualManager();
+            if (visuals != null) visuals.sendClaimedVisual(player, egg);
             player.sendMessage(plugin.playerMsg("already-claimed"));
-            // Re-send the claimed visual in case it's showing the wrong model
-            var visualManager = plugin.getEggVisualManager();
-            if (visualManager != null) {
-                visualManager.sendClaimedVisualNow(player, egg);
-            }
             return;
         }
 
@@ -109,7 +106,7 @@ public class EggCollectListener implements Listener {
             sendCollectMessage(player, tier);
             rollAndAward(player, egg.tierKey());
         }
-        leaderboard.recordCollection(player, true);
+        leaderboard.recordCollection(player, LeaderboardManager.Source.ADMIN);
     }
 
     // ---- Player: single-use, remove from world ----
@@ -129,14 +126,7 @@ public class EggCollectListener implements Listener {
             sendCollectMessage(player, tier);
             rollAndAward(player, egg.tierKey());
         }
-        leaderboard.recordCollection(player, false);
-
-        // Action bar for random egg collection
-        String fmt = plugin.getConfig().getString("action-bar.random-format",
-                "&a\u00a7lYou've found &f{count} &a\u00a7leggs!");
-        int count = leaderboard.getRandomCount(player.getUniqueId());
-        String text = EggHuntPlugin.colorize(fmt.replace("{count}", String.valueOf(count)));
-        player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(text));
+        leaderboard.recordCollection(player, LeaderboardManager.Source.RANDOM);
     }
 
     // ---- Shared ----
@@ -166,10 +156,8 @@ public class EggCollectListener implements Listener {
         String soundStr = plugin.getConfig().getString("break-effect.sound", "entity.player.levelup");
         String particleStr = plugin.getConfig().getString("break-effect.particle", "TOTEM_OF_UNDYING");
         int count = plugin.getConfig().getInt("break-effect.particle-count", 25);
-        try {
-            Sound sound = Sound.valueOf(soundStr.toUpperCase().replace(".", "_"));
-            loc.getWorld().playSound(loc, sound, 1.0f, 1.0f);
-        } catch (IllegalArgumentException ignored) {}
+        Sound sound = EggHuntPlugin.resolveSound(soundStr);
+        if (sound != null) loc.getWorld().playSound(loc, sound, 1.0f, 1.0f);
         try {
             Particle particle = Particle.valueOf(particleStr.toUpperCase());
             loc.getWorld().spawnParticle(particle, loc.clone().add(0, 0.5, 0), count, 0.3, 0.3, 0.3, 0.05);

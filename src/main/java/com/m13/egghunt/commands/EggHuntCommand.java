@@ -2,8 +2,10 @@ package com.m13.egghunt.commands;
 
 import com.m13.egghunt.EggHuntPlugin;
 import com.m13.egghunt.managers.*;
+import com.m13.egghunt.ui.EggHuntDialogs;
 import com.nexomc.nexo.api.NexoFurniture;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -25,9 +27,10 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
     private final LeaderboardManager leaderboard;
 
     private static final List<String> ADMIN_SUBCOMMANDS =
-            List.of("start", "stop", "wand", "clear", "cleanup", "reload", "status", "leaderboard", "debugspawn", "reindex");
-    private static final List<String> PLAYER_SUBCOMMANDS =
-            List.of("stats", "leaderboard", "lb", "top");
+            List.of("start", "stop", "wand", "clear", "cleanup", "reload", "status");
+    private static final List<String> ALL_SUBCOMMANDS =
+            List.of("menu", "leaderboard", "stats", "start", "stop", "wand",
+                    "clear", "cleanup", "reload", "status");
 
     public EggHuntCommand(EggHuntPlugin plugin, TierManager tierManager,
                           AdminEggManager adminManager, PlayerEggSpawner playerSpawner,
@@ -41,46 +44,87 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) { sendUsage(sender); return true; }
+        // No-arg: open the dialog hub for players (or text usage for console)
+        if (args.length == 0) {
+            if (sender instanceof Player p && p.hasPermission("egghunt.menu")) {
+                EggHuntDialogs.showMain(p);
+            } else {
+                sendUsage(sender);
+            }
+            return true;
+        }
 
-        // Player commands (no admin perm needed)
-        switch (args[0].toLowerCase()) {
-            case "stats" -> {
-                if (!sender.hasPermission("egghunt.stats")) {
-                    sender.sendMessage(plugin.msg("no-permission"));
-                    return true;
+        String sub = args[0].toLowerCase();
+
+        // Player-accessible subcommands
+        switch (sub) {
+            case "menu" -> {
+                if (sender instanceof Player p && p.hasPermission("egghunt.menu")) {
+                    EggHuntDialogs.showMain(p);
+                } else {
+                    sendUsage(sender);
                 }
-                handleStats(sender);
                 return true;
             }
             case "leaderboard", "lb", "top" -> {
-                if (!sender.hasPermission("egghunt.leaderboard")) {
-                    sender.sendMessage(plugin.msg("no-permission"));
-                    return true;
+                if (sender instanceof Player p && p.hasPermission("egghunt.menu")) {
+                    EggHuntDialogs.showLeaderboard(p);
+                } else {
+                    handleLeaderboard(sender);
                 }
-                handleLeaderboard(sender);
                 return true;
             }
+            case "stats" -> { handleStats(sender, args); return true; }
         }
 
-        // Admin commands
+        // Admin-only subcommands
         if (!sender.hasPermission("egghunt.admin")) {
             sender.sendMessage(plugin.msg("no-permission"));
             return true;
         }
-        switch (args[0].toLowerCase()) {
+        switch (sub) {
             case "start" -> handleStart(sender);
             case "stop" -> handleStop(sender);
             case "wand" -> handleWand(sender);
             case "clear" -> handleClear(sender, args);
-            case "cleanup" -> handleCleanup(sender);
+            case "cleanup" -> handleCleanup(sender, args);
             case "reload" -> handleReload(sender);
             case "status" -> handleStatus(sender);
-            case "debugspawn" -> handleDebugSpawn(sender);
-            case "reindex" -> handleReindex(sender);
             default -> sendUsage(sender);
         }
         return true;
+    }
+
+    private void handleStats(CommandSender sender, String[] args) {
+        OfflinePlayer target;
+        if (args.length >= 2) {
+            if (!sender.hasPermission("egghunt.stats.others")) {
+                sender.sendMessage(plugin.msg("no-permission"));
+                return;
+            }
+            target = Bukkit.getOfflinePlayer(args[1]);
+            if (!target.hasPlayedBefore() && !target.isOnline()) {
+                sender.sendMessage(EggHuntPlugin.colorize("&cUnknown player: &f" + args[1]));
+                return;
+            }
+        } else if (sender instanceof Player p) {
+            target = p;
+        } else {
+            sender.sendMessage(EggHuntPlugin.colorize("&cConsole must specify a player: /egghunt stats <name>"));
+            return;
+        }
+
+        if (sender instanceof Player viewer && viewer.hasPermission("egghunt.menu")) {
+            EggHuntDialogs.showStats(viewer, target);
+            return;
+        }
+
+        // Console / no-menu fallback: text output
+        java.util.UUID id = target.getUniqueId();
+        sender.sendMessage(EggHuntPlugin.colorize("&6Stats for &f" + target.getName()));
+        sender.sendMessage(EggHuntPlugin.colorize("  &eTotal: &f" + leaderboard.getCount(id)));
+        sender.sendMessage(EggHuntPlugin.colorize("  &bAdmin: &f" + leaderboard.getAdminCount(id)));
+        sender.sendMessage(EggHuntPlugin.colorize("  &dRandom: &f" + leaderboard.getRandomCount(id)));
     }
 
     private void handleStart(CommandSender sender) {
@@ -91,14 +135,14 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
         plugin.setEventActive(true);
         leaderboard.reset();
         playerSpawner.start();
-        plugin.getActionBarManager().start();
 
         String startMsg = plugin.msg("event-started");
         Bukkit.getOnlinePlayers().forEach(p -> p.sendMessage(startMsg));
 
-        // Re-apply visibility for all online players (fresh event)
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            plugin.getEggVisualManager().applyAllForPlayer(p);
+        // Re-apply claim visuals for all online players (fresh event)
+        EggVisualManager visuals = plugin.getEggVisualManager();
+        if (visuals != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) visuals.applyAllForPlayer(p);
         }
 
         sender.sendMessage(EggHuntPlugin.colorize("&aEvent started."));
@@ -111,7 +155,6 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
         }
         plugin.setEventActive(false);
         playerSpawner.stop();
-        plugin.getActionBarManager().stop();
 
         String stopMsg = plugin.msg("event-stopped");
         Bukkit.getOnlinePlayers().forEach(p -> p.sendMessage(stopMsg));
@@ -153,32 +196,64 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
                         + "&cCleared &f" + a + " &cadmin + &f" + p + " &cplayer eggs."));
     }
 
-    private void handleCleanup(CommandSender sender) {
-        String claimedId = plugin.getConfig().getString("claimed-egg-id", "claimed_easter_egg");
-        sender.sendMessage(EggHuntPlugin.colorize(
-                plugin.getConfig().getString("messages.prefix", "")
-                        + "&eScanning for orphaned &f" + claimedId + " &eentities..."));
+    private void handleCleanup(CommandSender sender, String[] args) {
+        String mode = args.length > 1 ? args[1].toLowerCase() : "all";
+        boolean doClaimed = mode.equals("claimed") || mode.equals("all");
+        boolean doRandom  = mode.equals("random")  || mode.equals("all");
+        boolean doAdmin   = mode.equals("admin")   || mode.equals("all");
 
-        int removed = 0;
+        String claimedId = plugin.getConfig().getString("claimed-egg-id", "claimed_easter_egg");
+        java.util.Set<String> tierIds = tierManager.allNexoIds();
+        String prefix = plugin.getConfig().getString("messages.prefix", "");
+
+        sender.sendMessage(EggHuntPlugin.colorize(prefix + "&eCleanup mode: &f" + mode));
+
+        int rClaimed = 0, rRandom = 0, rAdmin = 0;
+
         for (World world : Bukkit.getWorlds()) {
             for (Entity entity : world.getEntities()) {
                 if (!(entity instanceof ItemDisplay)) continue;
 
-                // Skip entities we're actively tracking
-                if (adminManager.isAdminEgg(entity.getUniqueId())) continue;
+                var mech = NexoFurniture.furnitureMechanic(entity);
+                if (mech == null) continue;
+                String furnitureId = mech.getItemID();
+                if (furnitureId == null) continue;
 
-                // Check if it's the claimed furniture ID
-                var mechanic = NexoFurniture.furnitureMechanic(entity);
-                if (mechanic != null && claimedId.equals(mechanic.getItemID())) {
+                java.util.UUID uuid = entity.getUniqueId();
+
+                if (doClaimed && claimedId.equals(furnitureId)
+                        && !adminManager.isAdminEgg(uuid)) {
                     NexoFurniture.remove(entity, null);
-                    removed++;
+                    rClaimed++;
+                    continue;
+                }
+
+                if (!tierIds.contains(furnitureId)) continue;
+
+                // It's a tier egg -- decide if it's a tracked or orphaned admin/random
+                if (adminManager.isAdminEgg(uuid)) {
+                    // Tracked admin egg -- never sweep
+                    continue;
+                }
+                if (playerSpawner.isPlayerEgg(uuid)) {
+                    // Tracked random egg -- never sweep
+                    continue;
+                }
+                // Untracked tier egg = orphan. We don't know which source, so attribute by mode flags:
+                // prefer "random" semantics (more common), fall back to "admin" if random isn't enabled.
+                if (doRandom) {
+                    NexoFurniture.remove(entity, null);
+                    rRandom++;
+                } else if (doAdmin) {
+                    NexoFurniture.remove(entity, null);
+                    rAdmin++;
                 }
             }
         }
 
-        sender.sendMessage(EggHuntPlugin.colorize(
-                plugin.getConfig().getString("messages.prefix", "")
-                        + "&aRemoved &f" + removed + " &aorphaned claimed egg entities."));
+        sender.sendMessage(EggHuntPlugin.colorize(prefix
+                + "&aRemoved &f" + rClaimed + " &aclaimed, &f" + rRandom
+                + " &arandom, &f" + rAdmin + " &aadmin orphans."));
     }
 
     private void handleReload(CommandSender sender) {
@@ -187,6 +262,15 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
         plugin.getPrizeManager().loadPrizes();
         if (plugin.getEggVisualManager() != null) {
             plugin.getEggVisualManager().reload();
+        }
+        // Restart spawner so interval/enabled changes take effect
+        playerSpawner.stop();
+        if (plugin.isEventActive()
+                && plugin.getConfig().getBoolean("player-spawning.enabled", true)) {
+            playerSpawner.start();
+        }
+        if (plugin.getActionBarManager() != null) {
+            plugin.getActionBarManager().reload();
         }
         sender.sendMessage(plugin.msg("reload"));
     }
@@ -197,8 +281,20 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
                 .replace("{admin_count}", String.valueOf(adminManager.count()))
                 .replace("{player_count}", String.valueOf(playerSpawner.count()))
                 .replace("{total_collected}", String.valueOf(leaderboard.getTotalCollected()));
-        sender.sendMessage(EggHuntPlugin.colorize(
-                plugin.getConfig().getString("messages.prefix", "") + msg));
+        String prefix = plugin.getConfig().getString("messages.prefix", "");
+        sender.sendMessage(EggHuntPlugin.colorize(prefix + msg));
+
+        String world = plugin.getEventWorldName();
+        sender.sendMessage(EggHuntPlugin.colorize(prefix + "&7Event world: &f"
+                + (world.isEmpty() ? "(all worlds)" : world)));
+
+        EggVisualManager visuals = plugin.getEggVisualManager();
+        if (visuals != null && !visuals.isClaimedItemLoaded()) {
+            String claimedId = plugin.getConfig().getString("claimed-egg-id", "claimed_easter_egg");
+            sender.sendMessage(EggHuntPlugin.colorize(prefix
+                    + "&cWARNING: claimed-egg-id '&f" + claimedId
+                    + "&c' did not resolve in Nexo. Claimed-texture swap is disabled."));
+        }
     }
 
     private void handleLeaderboard(CommandSender sender) {
@@ -216,96 +312,47 @@ public class EggHuntCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    private void handleStats(CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(EggHuntPlugin.colorize("&cPlayers only."));
-            return;
-        }
-        int eventEggs = leaderboard.getEventCount(player.getUniqueId());
-        int randomEggs = leaderboard.getRandomCount(player.getUniqueId());
-        int total = eventEggs + randomEggs;
-        int rank = leaderboard.getRank(player.getUniqueId());
-        int hunters = leaderboard.uniquePlayerCount();
-        String status = plugin.isEventActive() ? "&aActive" : "&cInactive";
-
-        player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-header")));
-        player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-event-eggs")
-                .replace("{count}", String.valueOf(eventEggs))));
-        player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-random-eggs")
-                .replace("{count}", String.valueOf(randomEggs))));
-        player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-total")
-                .replace("{count}", String.valueOf(total))));
-        if (rank > 0) {
-            player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-rank")
-                    .replace("{rank}", String.valueOf(rank))
-                    .replace("{hunters}", String.valueOf(hunters))));
-        } else {
-            player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-no-rank")));
-        }
-        player.sendMessage(EggHuntPlugin.colorize(plugin.msgRaw("stats-event-status")
-                .replace("{status}", status)));
-    }
-
-    private void handleReindex(CommandSender sender) {
-        int before = adminManager.count() - adminManager.getUnindexedEggs().size();
-        adminManager.reindexEntityIds();
-        int after = adminManager.count() - adminManager.getUnindexedEggs().size();
-        int fixed = after - before;
-        sender.sendMessage(EggHuntPlugin.colorize(
-                plugin.getConfig().getString("messages.prefix", "")
-                        + "&aReindexed admin eggs. &f" + after + "/" + adminManager.count()
-                        + " &alinked" + (fixed > 0 ? " &e(+" + fixed + " newly found)" : "")
-                        + ". &7Unlinked: &f" + adminManager.getUnindexedEggs().size()));
-    }
-
-    private void handleDebugSpawn(CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(EggHuntPlugin.colorize("&cPlayers only."));
-            return;
-        }
-        playerSpawner.forceSpawnNear(player);
-        player.sendMessage(EggHuntPlugin.colorize(
-                plugin.getConfig().getString("messages.prefix", "")
-                        + "&bDebug: forced egg spawn near you. &7Active player eggs: &f"
-                        + playerSpawner.count()));
-    }
-
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(EggHuntPlugin.colorize("&6&lEggHunt Commands:"));
-        // Player commands
-        if (sender.hasPermission("egghunt.stats")) {
-            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt stats &8- &7Your egg collection stats"));
-        }
-        if (sender.hasPermission("egghunt.leaderboard")) {
-            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt leaderboard &8- &7Top collectors"));
-        }
-        // Admin commands
+        sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt &8- &7Open menu"));
+        sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt leaderboard &8- &7Top collectors"));
+        sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt stats [player] &8- &7Player stats"));
         if (sender.hasPermission("egghunt.admin")) {
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt start &8- &7Start the event"));
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt stop &8- &7End event + show leaderboard"));
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt wand &8- &7Get egg placement wand"));
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt clear [admin|player|all] &8- &7Remove eggs"));
-            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt cleanup &8- &7Remove orphaned claimed egg entities"));
+            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt cleanup [claimed|random|admin|all] &8- &7Sweep orphans"));
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt reload &8- &7Reload config"));
             sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt status &8- &7Event info"));
-            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt debugspawn &8- &7Force-spawn a player egg nearby"));
-            sender.sendMessage(EggHuntPlugin.colorize("&e/egghunt reindex &8- &7Re-link admin egg entity IDs"));
         }
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        boolean isAdmin = sender.hasPermission("egghunt.admin");
         if (args.length == 1) {
-            List<String> completions = new java.util.ArrayList<>();
-            if (sender.hasPermission("egghunt.stats")) completions.add("stats");
-            if (sender.hasPermission("egghunt.leaderboard")) completions.add("leaderboard");
-            if (sender.hasPermission("egghunt.admin")) completions.addAll(ADMIN_SUBCOMMANDS);
-            return completions.stream()
-                    .filter(s -> s.startsWith(args[0].toLowerCase())).toList();
+            List<String> base = isAdmin ? ALL_SUBCOMMANDS
+                    : List.of("menu", "leaderboard", "stats");
+            return base.stream().filter(s -> s.startsWith(args[0].toLowerCase())).toList();
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("clear") && sender.hasPermission("egghunt.admin"))
-            return List.of("admin", "player", "all").stream()
-                    .filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase();
+            if (sub.equals("clear") && isAdmin) {
+                return List.of("admin", "player", "all").stream()
+                        .filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+            }
+            if (sub.equals("cleanup") && isAdmin) {
+                return List.of("claimed", "random", "admin", "all").stream()
+                        .filter(s -> s.startsWith(args[1].toLowerCase())).toList();
+            }
+            if (sub.equals("stats")) {
+                return Bukkit.getOnlinePlayers().stream()
+                        .map(Player::getName)
+                        .filter(s -> s.toLowerCase().startsWith(args[1].toLowerCase()))
+                        .toList();
+            }
+        }
         return List.of();
     }
 }

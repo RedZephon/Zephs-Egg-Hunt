@@ -1,24 +1,28 @@
 package com.m13.egghunt;
 
 import com.m13.egghunt.commands.EggHuntCommand;
+import com.m13.egghunt.listeners.AdminEggEntityListener;
 import com.m13.egghunt.listeners.AdminWandListener;
-import com.m13.egghunt.listeners.ChunkEggIndexListener;
 import com.m13.egghunt.listeners.EggCollectListener;
-import com.m13.egghunt.listeners.EntityTrackListener;
 import com.m13.egghunt.listeners.PlayerJoinListener;
-import com.m13.egghunt.listeners.WorldChangeListener;
 import com.m13.egghunt.managers.*;
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Locale;
 
 public class EggHuntPlugin extends JavaPlugin {
 
     private static EggHuntPlugin instance;
-    private static final int CONFIG_VERSION = 3; // bumped for ProtocolLib changes
+    private static final int CONFIG_VERSION = 4; // bumped for action-bar + event-world
 
     private TierManager tierManager;
     private PrizeManager prizeManager;
@@ -42,11 +46,12 @@ public class EggHuntPlugin extends JavaPlugin {
         // ProtocolLib visual manager -- must init after adminEggManager
         eggVisualManager = new EggVisualManager(this);
 
-        // Re-index entity IDs after world load (IDs change across restarts).
-        // 100 ticks (5s) gives worlds more time to load nearby chunks.
+        actionBarManager = new ActionBarManager(this);
+
+        // Re-index entity IDs after world load (IDs change across restarts)
         Bukkit.getScheduler().runTaskLater(this, () -> {
             adminEggManager.reindexEntityIds();
-        }, 100L);
+        }, 5L);
 
         // Register listeners
         var pm = getServer().getPluginManager();
@@ -55,9 +60,7 @@ public class EggHuntPlugin extends JavaPlugin {
                 adminEggManager, playerEggSpawner, leaderboardManager), this);
         pm.registerEvents(new AdminWandListener(this, adminEggManager), this);
         pm.registerEvents(new PlayerJoinListener(this), this);
-        pm.registerEvents(new EntityTrackListener(this, adminEggManager), this);
-        pm.registerEvents(new ChunkEggIndexListener(this, adminEggManager), this);
-        pm.registerEvents(new WorldChangeListener(this), this);
+        pm.registerEvents(new AdminEggEntityListener(this, adminEggManager), this);
 
         // Register command
         var cmd = getCommand("egghunt");
@@ -68,22 +71,12 @@ public class EggHuntPlugin extends JavaPlugin {
             cmd.setTabCompleter(handler);
         }
 
-        // Action bar manager
-        actionBarManager = new ActionBarManager(this);
-
-        // Resume spawner and action bar if event was active
-        if (isEventActive()) {
-            if (getConfig().getBoolean("player-spawning.enabled", true)) {
-                playerEggSpawner.start();
-            }
-            actionBarManager.start();
+        // Resume spawner if event was active
+        if (isEventActive() && getConfig().getBoolean("player-spawning.enabled", true)) {
+            playerEggSpawner.start();
         }
 
-        // PlaceholderAPI hook (optional)
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
-            new com.m13.egghunt.hooks.EggHuntPlaceholders(this).register();
-            getLogger().info("PlaceholderAPI expansion registered.");
-        }
+        actionBarManager.start();
 
         getLogger().info("EggHunt enabled -- ProtocolLib visual swapping active");
     }
@@ -130,6 +123,22 @@ public class EggHuntPlugin extends JavaPlugin {
 
     public boolean isEventActive() { return getConfig().getBoolean("event-active", false); }
 
+    /** Empty config value means "all worlds" (legacy). */
+    public String getEventWorldName() {
+        String n = getConfig().getString("event-world", "");
+        return n == null ? "" : n;
+    }
+
+    public boolean isInEventWorld(World world) {
+        if (world == null) return false;
+        String name = getEventWorldName();
+        return name.isEmpty() || world.getName().equalsIgnoreCase(name);
+    }
+
+    public boolean isInEventWorld(Player player) {
+        return player != null && isInEventWorld(player.getWorld());
+    }
+
     public void setEventActive(boolean active) {
         getConfig().set("event-active", active);
         saveConfig();
@@ -155,6 +164,28 @@ public class EggHuntPlugin extends JavaPlugin {
 
     public static String colorize(String text) {
         return text == null ? "" : text.replace('&', '\u00A7');
+    }
+
+    /**
+     * Resolves a config sound string to a registry Sound. Accepts a namespaced key
+     * ("block.amethyst_block.chime", "minecraft:entity.player.levelup") or a legacy
+     * enum-style name ("BLOCK_AMETHYST_BLOCK_CHIME"). Returns null if unknown.
+     */
+    public static Sound resolveSound(String name) {
+        if (name == null || name.isBlank()) return null;
+        String lower = name.trim().toLowerCase(Locale.ROOT);
+        NamespacedKey key = NamespacedKey.fromString(lower);
+        if (key != null) {
+            Sound sound = Registry.SOUND_EVENT.get(key);
+            if (sound != null) return sound;
+        }
+        // Legacy enum-style name: dots were written as underscores
+        String legacy = lower.replace('.', '_');
+        return Registry.SOUND_EVENT.keyStream()
+                .filter(k -> k.getKey().replace('.', '_').equals(legacy))
+                .findFirst()
+                .map(Registry.SOUND_EVENT::get)
+                .orElse(null);
     }
 
     // ---- Getters ----

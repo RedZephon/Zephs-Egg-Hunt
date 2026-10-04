@@ -6,13 +6,17 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
- * On join, re-sends claimed egg visuals via ProtocolLib.
- * Delayed so entities are loaded for the player.
+ * Re-sends claimed egg visuals via ProtocolLib on join AND on world change.
+ * World change is needed because entity IDs change across world unloads,
+ * and chunks load fresh after dimension travel.
  */
 public class PlayerJoinListener implements Listener {
+
+    private static final long DELAY_TICKS = 10L;
 
     private final EggHuntPlugin plugin;
 
@@ -22,14 +26,21 @@ public class PlayerJoinListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
+        scheduleApply(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        scheduleApply(event.getPlayer());
+    }
+
+    private void scheduleApply(Player player) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline()) {
-                EggVisualManager visualManager = plugin.getEggVisualManager();
-                if (visualManager != null) {
-                    visualManager.applyAllForPlayer(player);
-                }
+            if (!player.isOnline()) return;
+            EggVisualManager visualManager = plugin.getEggVisualManager();
+            if (visualManager != null) {
+                visualManager.applyAllForPlayer(player);
             }
-        }, 60L); // Fallback -- EntityTrackListener handles the primary swap
+        }, DELAY_TICKS);
     }
 }

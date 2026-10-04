@@ -55,4 +55,11 @@ public class TierManager {
     public EggTier getTier(String key) { return tiers.get(key); }
     public List<String> tierKeys() { return new ArrayList<>(tiers.keySet()); }
     public Collection<EggTier> allTiers() { return Collections.unmodifiableCollection(tiers.values()); }
+
+    /** All Nexo furniture IDs across all tiers. */
+    public Set<String> allNexoIds() {
+        Set<String> ids = new HashSet<>();
+        for (EggTier tier : tiers.values()) ids.addAll(tier.nexoIds());
+        return ids;
+    }
 }

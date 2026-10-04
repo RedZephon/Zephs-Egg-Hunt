@@ -216,9 +216,11 @@ public class AdminEggManager {
         YamlConfiguration data = YamlConfiguration.loadConfiguration(dataFile);
         var section = data.getConfigurationSection("eggs");
         if (section == null) return;
+        var keys = section.getKeys(false);
+        if (keys.isEmpty()) return;
 
         // Detect format: old has "unclaimed-uuid", new has "uuid"
-        String firstKey = section.getKeys(false).iterator().next();
+        String firstKey = keys.iterator().next();
         boolean isOldFormat = data.contains("eggs." + firstKey + ".unclaimed-uuid");
 
         if (isOldFormat) {
@@ -354,17 +356,33 @@ public class AdminEggManager {
     }
 
     /**
+     * Update an admin egg's tracked entity ID. Called when an admin-egg entity
+     * loads into a world (chunks/world reload assign a new runtime entity id).
+     */
+    public void updateEntityId(AdminEgg egg, int newEntityId) {
+        if (egg.entityId() == newEntityId) return;
+        entityIdIndex.remove(egg.entityId());
+        AdminEgg updated = new AdminEgg(
+                egg.entityUuid(), newEntityId,
+                egg.tierKey(), egg.nexoId(), egg.location(),
+                egg.placedAt(), egg.claimedBy()
+        );
+        eggs.put(egg.entityUuid(), updated);
+        entityIdIndex.put(newEntityId, updated);
+    }
+
+    /**
      * Re-index entity IDs after world load (entity IDs change across restarts).
      */
     public void reindexEntityIds() {
         entityIdIndex.clear();
-        int found = 0;
-        int missing = 0;
         for (AdminEgg egg : eggs.values()) {
             World world = egg.location().getWorld();
-            if (world == null) { missing++; continue; }
+            if (world == null) continue;
             Entity entity = world.getEntity(egg.entityUuid());
             if (entity != null) {
+                // Update the entity ID via reflection-free approach:
+                // create a new AdminEgg with the correct entity ID
                 AdminEgg updated = new AdminEgg(
                         egg.entityUuid(), entity.getEntityId(),
                         egg.tierKey(), egg.nexoId(), egg.location(),
@@ -372,53 +390,8 @@ public class AdminEggManager {
                 );
                 eggs.put(egg.entityUuid(), updated);
                 entityIdIndex.put(entity.getEntityId(), updated);
-                found++;
-            } else {
-                missing++;
             }
         }
-        plugin.getLogger().info("Re-indexed " + found + " admin egg entity IDs"
-                + (missing > 0 ? " (" + missing + " not yet loaded -- will index on chunk load)" : "")
-                + ".");
-    }
-
-    /**
-     * Try to reindex a single egg by UUID. Called when a chunk loads
-     * that might contain an egg whose entity wasn't available at startup.
-     * Returns true if the egg was found and indexed.
-     */
-    public boolean tryReindexEgg(UUID entityUuid) {
-        AdminEgg egg = eggs.get(entityUuid);
-        if (egg == null) return false;
-        // Already indexed with a valid entity ID?
-        if (egg.entityId() > 0 && entityIdIndex.containsKey(egg.entityId())) return false;
-
-        World world = egg.location().getWorld();
-        if (world == null) return false;
-        Entity entity = world.getEntity(entityUuid);
-        if (entity == null) return false;
-
-        AdminEgg updated = new AdminEgg(
-                egg.entityUuid(), entity.getEntityId(),
-                egg.tierKey(), egg.nexoId(), egg.location(),
-                egg.placedAt(), egg.claimedBy()
-        );
-        eggs.put(entityUuid, updated);
-        entityIdIndex.put(entity.getEntityId(), updated);
-        return true;
-    }
-
-    /**
-     * Get all egg entity UUIDs that haven't been indexed yet
-     * (entity ID <= 0 or not in the entityIdIndex).
-     */
-    public Collection<AdminEgg> getUnindexedEggs() {
-        List<AdminEgg> unindexed = new ArrayList<>();
-        for (AdminEgg egg : eggs.values()) {
-            if (egg.entityId() <= 0 || !entityIdIndex.containsKey(egg.entityId())) {
-                unindexed.add(egg);
-            }
-        }
-        return unindexed;
+        plugin.getLogger().info("Re-indexed " + entityIdIndex.size() + " admin egg entity IDs.");
     }
 }

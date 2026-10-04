@@ -13,7 +13,6 @@ import com.comphenix.protocol.wrappers.WrappedDataWatcher;
 import com.m13.egghunt.EggHuntPlugin;
 import com.m13.egghunt.models.AdminEgg;
 import com.nexomc.nexo.api.NexoItems;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -28,8 +27,7 @@ import java.util.List;
  * CRITICAL: The metadata serializer expects NMS ItemStack, not Bukkit.
  * We convert via MinecraftReflection.getMinecraftItemStack().
  *
- * ItemDisplay entities store their displayed item at metadata index 23
- * (Minecraft 1.21.4: Entity=0-7, Display=8-22, ItemDisplay.item=23).
+ * ItemDisplay entities store their displayed item at metadata index 23.
  */
 public class EggVisualManager {
 
@@ -37,76 +35,46 @@ public class EggVisualManager {
 
     private final EggHuntPlugin plugin;
     private final ProtocolManager protocolManager;
-    private volatile ItemStack claimedBukkitItem;
-    private volatile Object claimedNmsItem; // net.minecraft.world.item.ItemStack
-    private volatile boolean itemLoadAttempted = false;
+    private ItemStack claimedBukkitItem;
+    private Object claimedNmsItem; // net.minecraft.world.item.ItemStack
 
     public EggVisualManager(EggHuntPlugin plugin) {
         this.plugin = plugin;
         this.protocolManager = ProtocolLibrary.getProtocolManager();
+        loadClaimedItem();
         registerListener();
-        // Defer loading the claimed item -- Nexo may not have registered items yet
-        // during onEnable. Schedule for next tick (after all plugins enabled).
-        Bukkit.getScheduler().runTask(plugin, this::ensureClaimedItemLoaded);
     }
 
-    /**
-     * Attempt to load the claimed Nexo item. Safe to call multiple times;
-     * keeps retrying until Nexo returns a valid item or gives up after
-     * several attempts.
-     */
-    private synchronized void ensureClaimedItemLoaded() {
-        if (claimedNmsItem != null) return; // already loaded
-
+    private void loadClaimedItem() {
         String claimedId = plugin.getConfig().getString("claimed-egg-id", "claimed_easter_egg");
         var builder = NexoItems.itemFromId(claimedId);
         if (builder != null) {
             claimedBukkitItem = builder.build();
+            // Convert to NMS ItemStack for packet use
             claimedNmsItem = MinecraftReflection.getMinecraftItemStack(claimedBukkitItem);
-            plugin.getLogger().info("Claimed egg visual loaded: " + claimedId);
-        } else if (!itemLoadAttempted) {
-            // First failure -- try again in 2 seconds (Nexo might still be loading)
-            itemLoadAttempted = true;
-            plugin.getLogger().warning("Claimed egg item '" + claimedId
-                    + "' not found yet -- retrying in 2 seconds...");
-            Bukkit.getScheduler().runTaskLater(plugin, this::ensureClaimedItemLoaded, 40L);
         } else {
-            plugin.getLogger().severe("Claimed egg Nexo item '" + claimedId
-                    + "' still not found after retry! Visual swapping will NOT work. "
-                    + "Ensure the item exists in your Nexo config.");
+            plugin.getLogger().warning("Claimed egg Nexo item not found: " + claimedId
+                    + ". Claimed eggs will not change appearance.");
+            claimedBukkitItem = null;
+            claimedNmsItem = null;
         }
-    }
-
-    /**
-     * Get the claimed NMS item, with lazy-loading fallback.
-     * Returns null if the item genuinely doesn't exist.
-     */
-    private Object getClaimedNmsItem() {
-        if (claimedNmsItem == null && !itemLoadAttempted) {
-            ensureClaimedItemLoaded();
-        }
-        return claimedNmsItem;
     }
 
     /**
      * Register a packet listener that intercepts outgoing ENTITY_METADATA.
      * For admin egg entities where the player has claimed it,
      * swap the displayed item in the metadata to the claimed egg.
-     *
-     * Uses HIGHEST priority to run AFTER Nexo's own packet management,
-     * so our swap is the final word on the metadata.
      */
     private void registerListener() {
         protocolManager.addPacketListener(new PacketAdapter(
-                plugin, ListenerPriority.HIGHEST,
+                plugin, ListenerPriority.NORMAL,
                 PacketType.Play.Server.ENTITY_METADATA
         ) {
             @Override
             public void onPacketSending(PacketEvent event) {
                 try {
                     if (event.isCancelled()) return;
-                    Object nmsItem = getClaimedNmsItem();
-                    if (nmsItem == null) return;
+                    if (claimedNmsItem == null) return;
 
                     int entityId = event.getPacket().getIntegers().read(0);
                     AdminEggManager adminManager = EggVisualManager.this.plugin.getAdminEggManager();
@@ -123,31 +91,26 @@ public class EggVisualManager {
                     event.setPacket(packet);
 
                     List<WrappedDataValue> values = packet.getDataValueCollectionModifier().read(0);
-                    if (values == null || values.isEmpty()) return;
+                    if (values == null) return;
 
-                    // Swap the item at the ItemDisplay index (23)
-                    boolean swapped = false;
+                    // Find and replace the item at index 23
                     List<WrappedDataValue> modified = new ArrayList<>();
                     for (WrappedDataValue value : values) {
                         if (value.getIndex() == ITEM_DISPLAY_INDEX) {
+                            // NMS ItemStack, not Bukkit
                             modified.add(new WrappedDataValue(
                                     ITEM_DISPLAY_INDEX,
                                     WrappedDataWatcher.Registry.getItemStackSerializer(false),
                                     MinecraftReflection.getMinecraftItemStack(claimedBukkitItem.clone())
                             ));
-                            swapped = true;
                         } else {
                             modified.add(value);
                         }
                     }
-
-                    if (swapped) {
-                        packet.getDataValueCollectionModifier().write(0, modified);
-                    }
+                    packet.getDataValueCollectionModifier().write(0, modified);
                 } catch (Exception e) {
                     // Never let a packet error disconnect the player
-                    EggVisualManager.this.plugin.getLogger().warning(
-                            "EggVisual packet error: " + e.getMessage());
+                    plugin.getLogger().warning("EggVisual packet error: " + e.getMessage());
                 }
             }
         });
@@ -155,21 +118,10 @@ public class EggVisualManager {
 
     /**
      * Force-send a metadata packet to a specific player to swap
-     * the visual after claiming. Sends on next tick to ensure
-     * any pending Nexo packets have been flushed first.
+     * the visual after claiming.
      */
     public void sendClaimedVisual(Player player, AdminEgg egg) {
-        // Delay by 1 tick so Nexo's own packet management finishes first,
-        // then our packet listener will intercept the metadata we send.
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!player.isOnline()) return;
-            sendClaimedVisualNow(player, egg);
-        }, 1L);
-    }
-
-    public void sendClaimedVisualNow(Player player, AdminEgg egg) {
-        Object nmsItem = getClaimedNmsItem();
-        if (nmsItem == null) return;
+        if (claimedNmsItem == null) return;
 
         try {
             PacketContainer packet = new PacketContainer(PacketType.Play.Server.ENTITY_METADATA);
@@ -200,17 +152,17 @@ public class EggVisualManager {
 
         for (AdminEgg egg : adminManager.allEggs()) {
             if (egg.hasClaimed(player.getUniqueId())) {
-                sendClaimedVisualNow(player, egg);
+                sendClaimedVisual(player, egg);
             }
         }
     }
 
     public void reload() {
-        // Reset and re-load
-        claimedNmsItem = null;
-        claimedBukkitItem = null;
-        itemLoadAttempted = false;
-        ensureClaimedItemLoaded();
+        loadClaimedItem();
+    }
+
+    public boolean isClaimedItemLoaded() {
+        return claimedNmsItem != null;
     }
 
     public void shutdown() {

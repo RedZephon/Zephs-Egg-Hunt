@@ -5,6 +5,7 @@ import com.m13.egghunt.models.EggTier;
 import com.m13.egghunt.models.PlacedEgg;
 import com.nexomc.nexo.api.NexoFurniture;
 import org.bukkit.*;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
@@ -73,44 +74,31 @@ public class PlayerEggSpawner {
         int max = plugin.getConfig().getInt("player-spawning.max-active-eggs", 50);
         if (eggs.size() >= max) return;
         double chance = plugin.getConfig().getDouble("player-spawning.chance-per-player", 0.35);
+        boolean debug = plugin.getConfig().getBoolean("player-spawning.debug", false);
+
+        if (debug) plugin.getLogger().info("[debug] rollForAll: active=" + eggs.size() + "/" + max
+                + " chance=" + chance + " players=" + Bukkit.getOnlinePlayers().size());
 
         for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!player.hasPermission("egghunt.collect")) continue;
+            if (!player.hasPermission("egghunt.collect")) {
+                if (debug) plugin.getLogger().info("[debug] skip " + player.getName() + ": no permission");
+                continue;
+            }
+            if (!plugin.isInEventWorld(player)) {
+                if (debug) plugin.getLogger().info("[debug] skip " + player.getName()
+                        + ": not in event world (" + player.getWorld().getName() + ")");
+                continue;
+            }
             if (eggs.size() >= max) break;
-            if (ThreadLocalRandom.current().nextDouble() < chance) spawnNear(player);
-        }
-    }
-
-    /**
-     * Force-spawn an egg near a player (for debug/testing).
-     * Bypasses event-active check and chance roll.
-     * Also ensures particle/sound tasks are running.
-     */
-    public void forceSpawnNear(Player player) {
-        ensureEffectTasks();
-        spawnNear(player);
-    }
-
-    /**
-     * Start the ambient particle/sound tasks if they aren't already running.
-     * Called by forceSpawnNear so debug-spawned eggs get effects
-     * even when the full spawner hasn't been started.
-     */
-    private void ensureEffectTasks() {
-        if (particleTask == null) {
-            int particleTicks = plugin.getConfig().getInt("player-spawning.particle-interval-ticks", 30);
-            if (particleTicks > 0) {
-                particleTask = Bukkit.getScheduler().runTaskTimer(plugin, this::pulseParticles, particleTicks, particleTicks);
+            double roll = ThreadLocalRandom.current().nextDouble();
+            if (roll < chance) {
+                if (debug) plugin.getLogger().info("[debug] roll passed for " + player.getName()
+                        + " (" + String.format("%.2f", roll) + " < " + chance + ")");
+                spawnNear(player);
+            } else if (debug) {
+                plugin.getLogger().info("[debug] roll failed for " + player.getName()
+                        + " (" + String.format("%.2f", roll) + " >= " + chance + ")");
             }
-        }
-        if (soundTask == null) {
-            int soundTicks = plugin.getConfig().getInt("player-spawning.sound-interval-ticks", 100);
-            if (soundTicks > 0) {
-                soundTask = Bukkit.getScheduler().runTaskTimer(plugin, this::pulseSound, soundTicks, soundTicks);
-            }
-        }
-        if (despawnTask == null) {
-            despawnTask = Bukkit.getScheduler().runTaskTimer(plugin, this::checkDespawns, 100L, 100L);
         }
     }
 
@@ -118,22 +106,31 @@ public class PlayerEggSpawner {
         Location origin = player.getLocation();
         int minDist = plugin.getConfig().getInt("player-spawning.min-distance", 8);
         int maxDist = plugin.getConfig().getInt("player-spawning.max-distance", 30);
+        boolean debug = plugin.getConfig().getBoolean("player-spawning.debug", false);
 
         Location spawnLoc = null;
-        for (int attempt = 0; attempt < 10; attempt++) {
+        int attempts = 25;
+        for (int attempt = 0; attempt < attempts; attempt++) {
             double angle = ThreadLocalRandom.current().nextDouble(2 * Math.PI);
             int dist = ThreadLocalRandom.current().nextInt(minDist, maxDist + 1);
             int x = origin.getBlockX() + (int) (Math.cos(angle) * dist);
             int z = origin.getBlockZ() + (int) (Math.sin(angle) * dist);
 
             Block highest = origin.getWorld().getHighestBlockAt(x, z);
-            if (!highest.getType().isSolid()) continue;
-            if (!highest.getRelative(BlockFace.UP).getType().isAir()) continue;
+            Material type = highest.getType();
+            // Reject liquids, non-solid, and non-occluding (leaves, slabs, snow layers, fences)
+            if (!type.isSolid()) continue;
+            if (!type.isOccluding()) continue;
             if (highest.isLiquid()) continue;
+            if (!highest.getRelative(BlockFace.UP).getType().isAir()) continue;
             spawnLoc = highest.getRelative(BlockFace.UP).getLocation().add(0.5, 0, 0.5);
             break;
         }
-        if (spawnLoc == null) return;
+        if (spawnLoc == null) {
+            if (debug) plugin.getLogger().info("[debug] no valid spawn location for "
+                    + player.getName() + " after " + attempts + " attempts");
+            return;
+        }
 
         EggTier tier = tierManager.randomTier();
         String nexoId = tier.randomNexoId();
@@ -146,35 +143,21 @@ public class PlayerEggSpawner {
                 return;
             }
             entity.setInvulnerable(true);
-            entity.setPersistent(true);
+            // Ephemeral: vanish on chunk unload / server restart so they can never become orphans
+            entity.setPersistent(false);
 
             eggs.put(entity.getUniqueId(), new PlacedEgg(
                     entity.getUniqueId(), tier.key(), spawnLoc, System.currentTimeMillis()));
 
-            // Immediate spawn ding so the player knows something appeared
-            playSpawnDing(player, spawnLoc);
-
             if (plugin.getConfig().getBoolean("player-spawning.notify-player", true)) {
                 player.sendMessage(plugin.playerMsg("spawned-near"));
             }
+            if (debug) plugin.getLogger().info("[debug] spawned " + nexoId + " for "
+                    + player.getName() + " at " + spawnLoc.getBlockX() + "," + spawnLoc.getBlockY()
+                    + "," + spawnLoc.getBlockZ());
         } catch (Exception e) {
             plugin.getLogger().warning("Failed to spawn player egg: " + e.getMessage());
         }
-    }
-
-    /**
-     * Play a short ding at the egg's location so the player knows
-     * something just appeared. Uses the same configured ambient sound
-     * but at a slightly higher pitch for a distinct "spawn" feel.
-     */
-    private void playSpawnDing(Player player, Location eggLoc) {
-        String sStr = plugin.getConfig().getString("player-spawning.ambient-sound", "block.amethyst_block.chime");
-        if (sStr.equalsIgnoreCase("NONE")) return;
-        Sound sound = resolveSound(sStr);
-        if (sound == null) return;
-        float vol = (float) plugin.getConfig().getDouble("player-spawning.sound-volume", 0.3);
-        // Slightly higher pitch than the ambient pulse for a distinct "ding"
-        player.playSound(eggLoc, sound, Math.max(vol, 0.5f), 1.8f);
     }
 
     // ---- Ambient Effects (optional hints) ----
@@ -201,42 +184,18 @@ public class PlayerEggSpawner {
     private void pulseSound() {
         String sStr = plugin.getConfig().getString("player-spawning.ambient-sound", "block.amethyst_block.chime");
         if (sStr.equalsIgnoreCase("NONE")) return;
-        Sound sound = resolveSound(sStr);
+        Sound sound = EggHuntPlugin.resolveSound(sStr);
         if (sound == null) return;
         float vol = (float) plugin.getConfig().getDouble("player-spawning.sound-volume", 0.3);
         float pitch = (float) plugin.getConfig().getDouble("player-spawning.sound-pitch", 1.5);
-
-        // Use configured max-distance for the hearing range (not a hardcoded 16 blocks)
-        int maxDist = plugin.getConfig().getInt("player-spawning.max-distance", 30);
-        double maxDistSq = (double) maxDist * maxDist;
 
         for (PlacedEgg egg : eggs.values()) {
             Location loc = egg.location();
             if (loc == null || loc.getWorld() == null) continue;
             for (Player p : loc.getWorld().getPlayers()) {
-                if (p.getLocation().distanceSquared(loc) < maxDistSq) {
-                    p.playSound(loc, sound, vol, pitch);
-                }
+                if (p.getLocation().distanceSquared(loc) < 256) p.playSound(loc, sound, vol, pitch);
             }
         }
-    }
-
-    /**
-     * Resolve a sound name from config. Tries enum valueOf first,
-     * then falls back to matching by namespaced key.
-     */
-    private Sound resolveSound(String name) {
-        // Try enum name: "block.amethyst_block.chime" -> "BLOCK_AMETHYST_BLOCK_CHIME"
-        try { return Sound.valueOf(name.toUpperCase().replace(".", "_")); }
-        catch (IllegalArgumentException ignored) {}
-
-        // Fallback: match by namespaced key (key uses dots, e.g. "block.amethyst_block.chime")
-        String keyName = name.toLowerCase();
-        for (Sound s : Sound.values()) {
-            if (s.key().value().equalsIgnoreCase(keyName)) return s;
-        }
-        plugin.getLogger().warning("Unknown ambient sound: " + name);
-        return null;
     }
 
     // ---- Despawn ----
@@ -250,22 +209,41 @@ public class PlayerEggSpawner {
             PlacedEgg egg = it.next().getValue();
             if ((now - egg.placedAt()) > despawnMs) {
                 Location loc = egg.location();
+                final UUID uuid = egg.entityUuid();
                 if (loc != null && loc.getWorld() != null) {
-                    Entity entity = loc.getWorld().getEntity(egg.entityUuid());
+                    World w = loc.getWorld();
+                    Entity entity = w.getEntity(uuid);
                     if (entity != null && entity.isValid()) {
-                        loc.getWorld().spawnParticle(Particle.CLOUD,
-                                entity.getLocation().add(0, 0.3, 0), 8, 0.2, 0.2, 0.2, 0.02);
-                        NexoFurniture.remove(entity, null);
-                    }
-                    // Notify nearby players
-                    String despawnMsg = plugin.playerMsg("egg-despawned");
-                    for (Player p : loc.getWorld().getPlayers()) {
-                        if (p.getLocation().distanceSquared(loc) < 1024) { // 32 blocks
-                            p.sendMessage(despawnMsg);
-                        }
+                        removeRandomEntity(w, entity);
+                        notifyNearby(loc);
+                    } else {
+                        // Chunk likely unloaded -- async-load and remove there to prevent orphans
+                        w.getChunkAtAsync(loc).thenAccept(chunk -> {
+                            Entity e2 = w.getEntity(uuid);
+                            if (e2 != null && e2.isValid()) {
+                                removeRandomEntity(w, e2);
+                            }
+                            notifyNearby(loc);
+                        });
                     }
                 }
                 it.remove();
+            }
+        }
+    }
+
+    private void removeRandomEntity(World world, Entity entity) {
+        world.spawnParticle(Particle.CLOUD,
+                entity.getLocation().add(0, 0.3, 0), 8, 0.2, 0.2, 0.2, 0.02);
+        NexoFurniture.remove(entity, null);
+    }
+
+    private void notifyNearby(Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        String despawnMsg = plugin.playerMsg("egg-despawned");
+        for (Player p : loc.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(loc) < 1024) { // 32 blocks
+                p.sendMessage(despawnMsg);
             }
         }
     }

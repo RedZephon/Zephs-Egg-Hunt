@@ -2,11 +2,20 @@
 # EggHunt v2
 # ============================================================
 # Do not edit this value -- used for automatic config migration.
-config-version: 3
+config-version: 4
 
-event-active: true
+event-active: false
+
+# World where the egg hunt runs. Empty string = all worlds (legacy behavior).
+# Gates player-spawning rolls and the action bar display.
+event-world: ""
 
 # --- Eggs ---
+# nexo-ids: list of Nexo furniture IDs for this tier.
+#   Admin mode picks one randomly when placing.
+#   Multiple IDs = visual variety with same reward pool.
+# weight: spawn weight for player-spawned eggs (higher = more common).
+# name: display name shown in chat on collection.
 eggs:
   common:
     nexo-ids:
@@ -14,7 +23,7 @@ eggs:
       - "pink_easter_egg"
       - "blue_and_pink_easter_egg"
       - "blue_easter_egg"
-    weight: 55
+    weight: 60
     name: "&aEaster Egg"
 
   uncommon:
@@ -27,77 +36,48 @@ eggs:
     nexo-ids:
       - "gold_easter_egg"
       - "purple_and_green_easter_egg"
+      - "rainbow_easter_egg"
     weight: 15
     name: "&dSparkling Egg"
 
-  legendary:
-    nexo-ids:
-      - "rainbow_easter_egg"
-    weight: 5
-    name: "&6Legendary Egg"
-
 # --- Claimed Egg ---
+# Nexo furniture ID shown to players who have already claimed an admin egg.
+# The real egg stays in the world -- claimed players see this texture instead.
 claimed-egg-id: "claimed_easter_egg"
 
 # --- Rewards ---
+# Item:    "material amount"  or  "material amount &cCustom Name"
+# Command: "cmd: some_command {player}"
+# Equal chance per line. Duplicate lines to weight.
 rewards:
   common:
     - "cookie 16"
     - "golden_apple 1"
     - "experience_bottle 8"
-    - "cmd: money give {player} 100"
-    - "pumpkin_pie 8"
-    - "bread 16"
-    - "iron_ingot 6"
-    - "egg 16"
-    - "cmd: money give {player} 50"
-    - "experience_bottle 4"
-    - "cooked_beef 12"
-    - "lapis_lazuli 12"
+    - "cmd: eco give {player} 100"
 
   uncommon:
     - "golden_apple 3"
     - "diamond 2"
-    - "cmd: money give {player} 500"
-    - "cmd: nexo give easter_egg_hunt_straw_basket 1 {player}"
-    - "cmd: nexo give easter_egg_hunt_straw_hat 1 {player}"
-    - "cmd: money give {player} 300"
-    - "emerald 8"
-    - "golden_carrot 16"
-    - "experience_bottle 16"
-    - "iron_ingot 16"
-    - "name_tag 2"
-    - "diamond 1"
+    - "cmd: eco give {player} 500"
+    - "cmd: nexo give {player} decorative_bunny 1"
 
   rare:
     - "diamond 5"
     - "enchanted_golden_apple 1"
-    - "cmd: money give {player} 2000"
-    - "cmd: nexo give easter_bunny_beanie 1 {player}"
-    - "cmd: money give {player} 1500"
-    - "diamond 8"
-    - "emerald 16"
-    - "golden_apple 6"
-    - "experience_bottle 32"
-    - "totem_of_undying 1"
-
-  legendary:
-    - "cmd: nexo give easter_bunny_wand 1 {player}"
-    - "cmd: money give {player} 10000"
-    - "cmd: money give {player} 5000"
-    - "netherite_ingot 2"
-    - "enchanted_golden_apple 4"
-    - "diamond 16"
-    - "totem_of_undying 1"
-    - "elytra 1"
-    - "netherite_upgrade_smithing_template 1"
-    - "cmd: money give {player} 7500"
+    - "cmd: eco give {player} 2000"
+    - "cmd: nexo give {player} spring_pickaxe 1"
 
 # --- Admin Hidden Mode ---
+# Manually placed Nexo furniture eggs with /egghunt wand.
+# These persist forever and can be claimed by every player once.
+# After claiming, the player sees the claimed-egg-id texture.
 admin-hidden:
   enabled: true
 
 # --- Player Spawning Mode ---
+# Invisible chickens that appear near players on a timer.
+# Despawn after claim or timeout. Single-use.
 player-spawning:
   enabled: true
   interval-seconds: 300
@@ -107,20 +87,24 @@ player-spawning:
   despawn-seconds: 180
   max-active-eggs: 50
   notify-player: true
-  particle: "COMPOSTER"
+  particle: "ENCHANT"
   particle-interval-ticks: 30
-  ambient-sound: "entity.player.levelup"
+  ambient-sound: "block.amethyst_block.chime"
   sound-volume: 0.3
   sound-pitch: 1.5
   sound-interval-ticks: 100
+  # Verbose console logging for spawn rolls -- helps diagnose "I never see eggs spawn"
+  debug: false
 
 # --- Action Bar ---
-# Persistent action bar shown to players in the event world.
-# {count} = player's event eggs collected, {total} = total admin eggs placed.
+# Floating text shown above each player's hotbar with their admin-egg progress.
+# Only displays inside event-world (or all worlds if event-world is empty).
+# Tokens: {found} = your collected admin eggs, {total} = admin eggs currently in world
 action-bar:
-  event-world: "event"
-  event-format: "&a&lEggs Found: &f{count} &7/ &f{total}"
-  random-format: "&a&lYou've found &f{count} &a&leggs!"
+  enabled: true
+  update-ticks: 20
+  only-when-event-active: true
+  format: "&a&l{found}&7/&f{total} &eAdmin Eggs Found"
 
 # --- Break Effects ---
 break-effect:
@@ -139,6 +123,8 @@ leaderboard:
   announce-top: 5
 
 # --- Messages ---
+# prefix: shown on admin/command messages
+# player-prefix: shown on player-facing messages (empty = no prefix)
 messages:
   prefix: "&8[&a&lEggHunt&8] "
   player-prefix: ""
@@ -160,10 +146,3 @@ messages:
   placed-admin-egg: "&aPlaced {tier} &aegg."
   removed-admin-egg: "&cRemoved admin egg."
   status: "&aEvent: {active} &8| &aAdmin: &f{admin_count} &8| &aPlayer: &f{player_count} &8| &aCollected: &f{total_collected}"
-  stats-header: "&6&lYour Egg Hunt Stats:"
-  stats-event-eggs: "  &eEvent Eggs: &f{count}"
-  stats-random-eggs: "  &eRandom Eggs: &f{count}"
-  stats-total: "  &eTotal: &f{count}"
-  stats-rank: "  &eRank: &f#{rank} &7of {hunters} hunters"
-  stats-no-rank: "  &eRank: &7No eggs collected yet"
-  stats-event-status: "  &eEvent: {status}"

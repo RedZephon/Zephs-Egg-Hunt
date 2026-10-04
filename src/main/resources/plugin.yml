@@ -5,26 +5,23 @@ api-version: '1.21'
 depend:
   - Nexo
   - ProtocolLib
-softdepend:
-  - PlaceholderAPI
 description: Two-mode Easter Egg Hunt with per-player admin egg claiming and invisible player eggs.
 authors:
-  - RedZephon
+  - MountainThirteen
 commands:
   egghunt:
     description: Manage the Easter Egg Hunt
-    usage: /egghunt <start|stop|wand|clear|reload|status|leaderboard|stats>
-    permission: egghunt.stats
+    usage: /egghunt [menu|leaderboard|stats|start|stop|wand|clear|cleanup|reload|status]
 permissions:
   egghunt.admin:
-    description: Full control of the egg hunt system (start, stop, wand, clear, reload, etc.)
+    description: Full control of the egg hunt system
     default: op
   egghunt.collect:
     description: Allows collecting easter eggs
     default: true
-  egghunt.stats:
-    description: View personal egg collection stats
+  egghunt.menu:
+    description: Open the /egghunt dialog menu
     default: true
-  egghunt.leaderboard:
-    description: View the egg hunt leaderboard
-    default: true
+  egghunt.stats.others:
+    description: View other players' egg hunt stats
+    default: op
