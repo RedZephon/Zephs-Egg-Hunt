@@ -1,0 +1,34 @@
+# Lunar New Year rewards (TEMPLATE). See christmas/rewards.yml for how this file works.
+rarities:
+  common:
+    name: "<gray>Common"
+  lucky:
+    name: "<gold>Lucky"
+    broadcast: true
+
+odds:
+  common: {common: 90, lucky: 10}
+  lucky: {common: 60, lucky: 40}
+
+rewards:
+  gold:
+    rarity: common
+    weight: 50
+    item: gold_ingot
+    amount: 4-8
+  emeralds:
+    rarity: common
+    weight: 50
+    item: emerald
+    amount: 3-6
+  diamonds:
+    rarity: lucky
+    weight: 70
+    item: diamond
+    amount: 8
+  enchanted_apple:
+    rarity: lucky
+    weight: 30
+    item: enchanted_golden_apple
+
+milestones: {}

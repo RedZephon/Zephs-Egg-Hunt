@@ -1,1 +1,1 @@
-rootProject.name = "EggHunt"
+rootProject.name = "FindersKeepers"

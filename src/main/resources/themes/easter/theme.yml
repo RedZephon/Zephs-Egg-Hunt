@@ -1,0 +1,86 @@
+# ============================================================
+# Easter - Finders Keepers theme (CraftEngine egg furniture)
+# ============================================================
+display-name: "<light_purple>Easter"
+item:
+  singular: "egg"
+  plural: "eggs"
+
+# Random spawns and the action bar only happen in these worlds (empty list = every world).
+worlds:
+  - event
+
+# Palm Sunday (a week before Easter) to a week after Easter Sunday.
+schedule:
+  enabled: true
+  start: "easter-7"
+  end: "easter+7"
+
+priority: 10
+
+tiers:
+  common:
+    name: "<green>Easter Egg"
+    weight: 60
+    rolls: 1
+    models:
+      - "craftengine:nexo:orange_easter_egg"
+      - "craftengine:nexo:pink_easter_egg"
+      - "craftengine:nexo:blue_and_pink_easter_egg"
+      - "craftengine:nexo:blue_easter_egg"
+  uncommon:
+    name: "<yellow>Special Egg"
+    weight: 25
+    rolls: 1
+    models:
+      - "craftengine:nexo:daisy_easter_egg"
+  rare:
+    name: "<light_purple>Sparkling Egg"
+    weight: 15
+    rolls: 2
+    models:
+      - "craftengine:nexo:gold_easter_egg"
+      - "craftengine:nexo:purple_and_green_easter_egg"
+      - "craftengine:nexo:rainbow_easter_egg"
+
+# Furniture swap for players who opened the egg. Hiding/showing CraftEngine furniture per player
+# depends on how CraftEngine sends it; if players still see the full egg, use "hide" or "none".
+opened-model: "craftengine:nexo:claimed_easter_egg"
+
+hidden:
+  enabled: true
+  hint-particles: true
+  hint-particle: DUST
+  hint-color: "255,170,255"
+  hint-distance: 16
+  hint-ticks: 20
+
+random:
+  enabled: true
+  interval-seconds: 300
+  chance-per-player: 0.35
+  min-distance: 8
+  max-distance: 30
+  despawn-seconds: 180
+  max-active: 50
+  notify-player: true
+  particle: ENCHANT
+  particle-ticks: 30
+  sound: "block.amethyst_block.chime"
+  sound-volume: 0.3
+  sound-pitch: 1.5
+  sound-ticks: 100
+
+effects:
+  found-sound: "entity.player.levelup"
+  already-found-sound: "block.note_block.didgeridoo"
+  found-particle: TOTEM_OF_UNDYING
+  particle-count: 25
+
+action-bar:
+  enabled: true
+  format: "<green><b>{found}</b><gray>/<white>{total} <yellow>{Items} Found"
+
+messages:
+  random-spawned: "<gray><i>You sense something hidden nearby..."
+  hunt-started: "{prefix}<light_purple>The Easter Egg Hunt has begun! <gray>Keep your eyes open... <white>/hunt"

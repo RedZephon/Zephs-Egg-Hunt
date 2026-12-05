@@ -1,0 +1,47 @@
+# Halloween rewards (TEMPLATE). See christmas/rewards.yml for how this file works.
+rarities:
+  common:
+    name: "<gray>Common"
+  rare:
+    name: "<aqua>Rare"
+  legendary:
+    name: "<gold><b>Legendary</b>"
+    broadcast: true
+
+odds:
+  common: {common: 80, rare: 18, legendary: 2}
+  rare: {common: 50, rare: 40, legendary: 10}
+  legendary: {common: 20, rare: 55, legendary: 25}
+
+rewards:
+  pumpkin_pie:
+    rarity: common
+    weight: 40
+    item: pumpkin_pie
+    amount: 4-8
+  cookies:
+    rarity: common
+    weight: 30
+    item: cookie
+    amount: 8-16
+  emeralds:
+    rarity: common
+    weight: 30
+    item: emerald
+    amount: 2-5
+  diamonds:
+    rarity: rare
+    weight: 60
+    item: diamond
+    amount: 2-5
+  golden_apples:
+    rarity: rare
+    weight: 40
+    item: golden_apple
+    amount: 2-4
+  enchanted_apple:
+    rarity: legendary
+    weight: 1
+    item: enchanted_golden_apple
+
+milestones: {}

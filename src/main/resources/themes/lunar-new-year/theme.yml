@@ -1,0 +1,73 @@
+# ============================================================
+# Lunar New Year - Finders Keepers theme (TEMPLATE)
+# ============================================================
+# The date moves every year, so it runs from windows: (one line per year). Add next year's
+# dates each year. Models are placeholders (Christmas present heads): swap in red envelope /
+# lantern heads or CraftEngine furniture, fill in rewards.yml, then set schedule.enabled to true.
+display-name: "<red>Lunar New Year"
+item:
+  singular: "red envelope"
+  plural: "red envelopes"
+
+worlds:
+  - event
+
+schedule:
+  enabled: false
+  windows:
+    # Lunar New Year 2027 is Feb 6 (Year of the Goat); two weeks through the Lantern Festival.
+    - "2027-02-06/2027-02-20"
+
+priority: 10
+
+tiers:
+  common:
+    name: "<red>Red Envelope"
+    weight: 75
+    rolls: 1
+    models:
+      - "head:12919c67317c7678438ff520c98dde0e3b4d68769c8938a5a3de2968edfc7314"
+  lucky:
+    name: "<gold>Lucky Envelope"
+    weight: 25
+    rolls: 2
+    models:
+      - "head:c784efe75c786ba74731f55d016f39800334cb9945ed43caac150be79a77d55a"
+
+opened-model: "hide"
+
+hidden:
+  enabled: true
+  hint-particles: true
+  hint-particle: DUST
+  hint-color: "255,215,0"
+  hint-distance: 16
+  hint-ticks: 20
+
+random:
+  enabled: true
+  interval-seconds: 300
+  chance-per-player: 0.35
+  min-distance: 8
+  max-distance: 30
+  despawn-seconds: 180
+  max-active: 50
+  notify-player: true
+  particle: FIREWORK
+  particle-ticks: 30
+  sound: "block.amethyst_block.chime"
+  sound-volume: 0.3
+  sound-pitch: 1.5
+  sound-ticks: 100
+
+effects:
+  found-sound: "entity.firework_rocket.twinkle"
+  already-found-sound: "block.note_block.didgeridoo"
+  found-particle: FIREWORK
+  particle-count: 30
+
+action-bar:
+  enabled: true
+  format: "<red><b>{found}</b><gray>/<white>{total} <gold>{Items} Found"
+
+messages: {}

@@ -1,0 +1,97 @@
+# ============================================================
+# Christmas - Finders Keepers theme
+# ============================================================
+display-name: "<red>Christmas"
+item:
+  singular: "present"
+  plural: "presents"
+
+# Random spawns and the action bar only happen in these worlds (empty list = every world).
+# Hidden presents work wherever you place them.
+worlds:
+  - snowyscapes
+  - event
+
+# Runs every year from Dec 1 to Jan 6 (both days included), in the timezone from config.yml.
+# Days are MM-DD or easter+N / easter-N. One-off extra runs: windows: ["2027-07-25/2027-07-27"]
+schedule:
+  enabled: true
+  start: "12-01"
+  end: "01-06"
+
+# When two scheduled themes overlap, the higher priority runs.
+priority: 10
+
+# Present tiers. weight = how often random spawns (and a "random" wand) pick the tier.
+# rolls = rewards per present. The tier also picks the odds row in rewards.yml.
+# models: one is picked per present.
+#   head:<skin hash | base64 | textures.minecraft.net URL>   player head
+#   hdb:<id>                                                   HeadDatabase head
+#   craftengine:<namespace:id>                                 CraftEngine furniture
+tiers:
+  common:
+    name: "<red>Present"
+    weight: 70
+    rolls: 1
+    models:
+      - "head:12919c67317c7678438ff520c98dde0e3b4d68769c8938a5a3de2968edfc7314"
+      - "head:2b1ec7dc753061ca174424ea45cf9490b39cd5dcca477d138a603e6be755ec72"
+      - "head:143e0f73d8f447a573f33226fe4f9683b64dda42e7142c130b5b33c29f160183"
+  rare:
+    name: "<aqua>Shiny Present"
+    weight: 25
+    rolls: 1-2
+    models:
+      - "head:abd98792dd92d9719894341ac9012a584c4428558fd2c712f78e5f0d4da85470"
+  legendary:
+    name: "<gold>Golden Present"
+    weight: 5
+    rolls: 2
+    models:
+      - "head:c784efe75c786ba74731f55d016f39800334cb9945ed43caac150be79a77d55a"
+
+# What a hidden present looks like to someone who already opened it (only they see it).
+# A model as above, "hide" (it disappears for them) or "none" (no change).
+opened-model: "head:d65caa6aaed34d2c428525bde66ebef52a7ffc9887b5236d1199680314715593"
+
+# Hidden presents: placed with /hunt wand, each player can open each one once per season.
+hidden:
+  enabled: true
+  # red sparkles over presents the player hasn't opened yet, within hint-distance blocks
+  hint-particles: true
+  hint-particle: DUST
+  hint-color: "255,0,0"
+  hint-distance: 16
+  hint-ticks: 20
+
+# Random presents: pop up near players, first to grab one keeps it.
+random:
+  enabled: true
+  interval-seconds: 300
+  chance-per-player: 0.35
+  min-distance: 8
+  max-distance: 30
+  despawn-seconds: 180
+  max-active: 50
+  notify-player: true
+  particle: SNOWFLAKE
+  particle-ticks: 30
+  sound: "block.amethyst_block.chime"
+  sound-volume: 0.3
+  sound-pitch: 1.5
+  sound-ticks: 100
+
+effects:
+  found-sound: "block.note_block.bell"
+  already-found-sound: "block.note_block.didgeridoo"
+  found-particle: TOTEM_OF_UNDYING
+  particle-count: 25
+
+action-bar:
+  enabled: true
+  format: "<red><b>{found}</b><gray>/<white>{total} <green>{Items} Found"
+
+# Override any message from config.yml for this theme.
+messages:
+  random-spawned: "<gray><i>You hear sleigh bells... a present is hidden nearby!"
+  hunt-started: "{prefix}<red>Christmas is here! <gray>Hidden presents are waiting, and more will pop up near you. <white>/hunt"

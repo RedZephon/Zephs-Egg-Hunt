@@ -1,27 +1,25 @@
-name: EggHunt
+name: FindersKeepers
 version: '${version}'
-main: com.m13.egghunt.EggHuntPlugin
+main: com.m13.finderskeepers.FindersKeepers
 api-version: '1.21'
-depend:
-  - Nexo
-  - ProtocolLib
-description: Two-mode Easter Egg Hunt with per-player admin egg claiming and invisible player eggs.
+description: Seasonal hunts (Christmas presents, Easter eggs, Halloween, Lunar New Year) that run themselves from a calendar.
 authors:
   - MountainThirteen
+softdepend:
+  - CraftEngine
+  - PlaceholderAPI
+  - HeadDatabase
+  - Vault
+  - floodgate
 commands:
-  egghunt:
-    description: Manage the Easter Egg Hunt
-    usage: /egghunt [menu|leaderboard|stats|start|stop|wand|clear|cleanup|reload|status]
+  hunt:
+    description: Finders Keepers seasonal hunt
+    usage: /hunt [menu|top|stats|claim|events]
+    aliases: [egghunt, fk]
 permissions:
-  egghunt.admin:
-    description: Full control of the egg hunt system
-    default: op
-  egghunt.collect:
-    description: Allows collecting easter eggs
+  finderskeepers.find:
+    description: Open presents and get random spawns
     default: true
-  egghunt.menu:
-    description: Open the /egghunt dialog menu
-    default: true
-  egghunt.stats.others:
-    description: View other players' egg hunt stats
+  finderskeepers.admin:
+    description: Start/stop hunts, wand, rewards, imports
     default: op

@@ -1,0 +1,108 @@
+# ============================================================
+# Easter rewards (from the old EggHunt config, plus the Easter items)
+# ============================================================
+# See christmas/rewards.yml for how rewards, rarities and odds work.
+
+rarities:
+  common:
+    name: "<gray>Common"
+  uncommon:
+    name: "<green>Uncommon"
+  rare:
+    name: "<aqua>Rare"
+  legendary:
+    name: "<gold><b>Legendary</b>"
+    broadcast: true
+
+odds:
+  common:
+    common: 70
+    uncommon: 23
+    rare: 6
+    legendary: 1
+  uncommon:
+    common: 45
+    uncommon: 35
+    rare: 16
+    legendary: 4
+  rare:
+    common: 20
+    uncommon: 35
+    rare: 35
+    legendary: 10
+
+rewards:
+  cookies:
+    rarity: common
+    weight: 30
+    item: cookie
+    amount: 16
+  golden_apple:
+    rarity: common
+    weight: 20
+    item: golden_apple
+  xp_bottles:
+    rarity: common
+    weight: 25
+    item: experience_bottle
+    amount: 8
+  money_small:
+    rarity: common
+    weight: 25
+    money: 100
+
+  golden_apples:
+    rarity: uncommon
+    weight: 25
+    item: golden_apple
+    amount: 3
+  diamonds_small:
+    rarity: uncommon
+    weight: 25
+    item: diamond
+    amount: 2
+  money_medium:
+    rarity: uncommon
+    weight: 25
+    money: 500
+  decorative_bunny:
+    rarity: uncommon
+    weight: 25
+    craftengine: "nexo:decorative_bunny"
+
+  diamonds:
+    rarity: rare
+    weight: 25
+    item: diamond
+    amount: 5
+  enchanted_apple:
+    rarity: rare
+    weight: 20
+    item: enchanted_golden_apple
+  money_large:
+    rarity: rare
+    weight: 20
+    money: 2000
+  spring_pickaxe:
+    rarity: rare
+    weight: 15
+    craftengine: "nexo:spring_pickaxe"
+  straw_hat:
+    rarity: rare
+    weight: 10
+    craftengine: "nexo:easter_egg_hunt_straw_hat"
+  straw_basket:
+    rarity: rare
+    weight: 10
+    craftengine: "nexo:easter_egg_hunt_straw_basket"
+
+  bunny_wand:
+    rarity: legendary
+    weight: 1
+    craftengine: "nexo:easter_bunny_wand"
+  bunny_beanie:
+    rarity: legendary
+    weight: 1
+    craftengine: "nexo:easter_bunny_beanie"
+
+milestones: {}

@@ -1,0 +1,258 @@
+# ============================================================
+# Christmas rewards
+# ============================================================
+# Every present uses this one pool. Opening a present:
+#   1. picks a rarity using the present tier's row in odds:
+#   2. picks a reward of that rarity by weight
+# rolls: in theme.yml says how many times that happens per present.
+# Players never see these odds. Admins: /hunt rewards christmas <tier>, /hunt reward roll christmas <tier> 1000
+#
+# A reward has one of:
+#   item: minecraft id, with components if needed: "minecraft:diamond_sword[enchantments={sharpness:5}]"
+#   craftengine: namespace:id of a CraftEngine item
+#   stack: a full item (written by /hunt reward add <theme> <rarity> while holding it)
+#   money: 500                 (Vault; falls back to rewards.money-command in config.yml)
+#   xp: 100
+#   command: "lp user {player} permission set some.perm true"   (run from console)
+# plus: rarity, weight (default 1), amount ("5" or "2-6"), display-name, guaranteed: true (every present)
+
+rarities:
+  common:
+    name: "<gray>Common"
+  uncommon:
+    name: "<green>Uncommon"
+  rare:
+    name: "<aqua>Rare"
+  epic:
+    name: "<light_purple>Epic"
+    broadcast: true
+  legendary:
+    name: "<gold><b>Legendary</b>"
+    broadcast: true
+
+# Relative weights of each rarity per present tier (they don't need to add up to 100).
+odds:
+  common:
+    common: 70
+    uncommon: 22
+    rare: 7
+    epic: 1
+    legendary: 0.2
+  rare:
+    common: 40
+    uncommon: 33
+    rare: 18
+    epic: 7
+    legendary: 2
+  legendary:
+    common: 15
+    uncommon: 30
+    rare: 30
+    epic: 18
+    legendary: 7
+
+rewards:
+  # ---------- common ----------
+  tokens_small:
+    rarity: common
+    weight: 40
+    craftengine: "nexo:christmas_token"
+    amount: 1-3
+  candy_cane_small:
+    rarity: common
+    weight: 25
+    craftengine: "nexo:candy_cane"
+    amount: 2-6
+  candy_cane_2_small:
+    rarity: common
+    weight: 15
+    craftengine: "nexo:candy_cane_2"
+    amount: 2-6
+  emeralds_small:
+    rarity: common
+    weight: 20
+    item: emerald
+    amount: 2-5
+
+  # ---------- uncommon ----------
+  tokens_medium:
+    rarity: uncommon
+    weight: 30
+    craftengine: "nexo:christmas_token"
+    amount: 4-8
+  candy_canes_medium:
+    rarity: uncommon
+    weight: 20
+    craftengine: "nexo:candy_cane"
+    amount: 10-20
+  emeralds_medium:
+    rarity: uncommon
+    weight: 25
+    item: emerald
+    amount: 6-12
+  diamonds_small:
+    rarity: uncommon
+    weight: 25
+    item: diamond
+    amount: 2-4
+
+  # ---------- rare ----------
+  tokens_large:
+    rarity: rare
+    weight: 25
+    craftengine: "nexo:christmas_token"
+    amount: 10-20
+  diamonds_medium:
+    rarity: rare
+    weight: 30
+    item: diamond
+    amount: 5-10
+  emeralds_large:
+    rarity: rare
+    weight: 20
+    item: emerald
+    amount: 10-20
+  candy_canes_large:
+    rarity: rare
+    weight: 10
+    craftengine: "nexo:candy_cane_2"
+    amount: 20-40
+  enchanted_apples_small:
+    rarity: rare
+    weight: 15
+    item: enchanted_golden_apple
+    amount: 1-2
+
+  # ---------- epic ----------
+  tokens_huge:
+    rarity: epic
+    weight: 25
+    craftengine: "nexo:christmas_token"
+    amount: 25-50
+  diamonds_large:
+    rarity: epic
+    weight: 15
+    item: diamond
+    amount: 10-20
+  netherite_small:
+    rarity: epic
+    weight: 12
+    item: netherite_ingot
+    amount: 1-3
+  totem:
+    rarity: epic
+    weight: 15
+    item: totem_of_undying
+  enchanted_apples_large:
+    rarity: epic
+    weight: 10
+    item: enchanted_golden_apple
+    amount: 3-5
+  elves_axe:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_axe"
+  elves_hoe:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_hoe"
+  elves_pickaxe:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_pickaxe"
+  elves_shovel:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_shovel"
+  elves_sword:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_sword"
+  elves_bow:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_bow"
+  elves_crossbow:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_crossbow"
+  elves_fishing_rod:
+    rarity: epic
+    weight: 3
+    craftengine: "nexo:elvestreasure_fishing_rod"
+
+  # ---------- legendary ----------
+  netherite_large:
+    rarity: legendary
+    weight: 3
+    item: netherite_ingot
+    amount: 10
+  enchanted_apples_stack:
+    rarity: legendary
+    weight: 3
+    item: enchanted_golden_apple
+    amount: 10
+  happy_ghast_egg:
+    rarity: legendary
+    weight: 3
+    item: happy_ghast_spawn_egg
+  red_nose_husky_pet:
+    rarity: legendary
+    weight: 1
+    display-name: "<red>Red-Nosed Husky pet"
+    # Assumes LuckPerms. Change to however you grant permissions.
+    command: "lp user {player} permission set mcpet.lrrednosehusky true"
+  # pet vouchers: legendary only, low weight
+  pet_elf:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:elf_pet"
+  pet_emo_elf:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:emo_elf_pet"
+  pet_gingerbread_man:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:gingerbread_man_pet"
+  pet_gingerbread_mistake:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:gingerbread_man_mistake_pet"
+  pet_rudolf:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:rudolf_pet"
+  pet_evil_santa:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:evil_santa_pet"
+  pet_snowman:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:snowman_pet"
+  pet_creeper_snowman:
+    rarity: legendary
+    weight: 0.5
+    craftengine: "nexo:creeper_snowman_pet"
+
+# Extra rewards when a player's season count hits a number (hidden + random finds).
+# every: 10 = at 10, 20, 30...   at: [50, 150] = exactly those counts. Both can match at once.
+milestones:
+  every_10:
+    every: 10
+    rewards:
+      - craftengine: "nexo:christmas_token"
+        amount: 2
+  odd_fifties:
+    at: [50, 150, 250, 350, 450]
+    message: "{prefix}<gold>{count} presents! <yellow>Bonus tokens for you."
+    rewards:
+      - craftengine: "nexo:christmas_token"
+        amount: 15
+  hundreds:
+    at: [100, 200, 300, 400, 500]
+    message: "{prefix}<gold><b>{count} presents!</b> <yellow>Big bonus tokens for you."
+    rewards:
+      - craftengine: "nexo:christmas_token"
+        amount: 25

@@ -1,148 +1,67 @@
 # ============================================================
-# EggHunt v2
+# Finders Keepers
 # ============================================================
-# Do not edit this value -- used for automatic config migration.
-config-version: 4
+# Each hunt lives in its own folder: plugins/FindersKeepers/themes/<theme>/
+#   theme.yml   = looks, dates, worlds, spawning, messages
+#   rewards.yml = rarities, odds per present tier, rewards, milestones
+# This file holds the settings shared by every theme.
 
-event-active: false
+# Time zone for the calendar (dates in theme.yml start at midnight here).
+timezone: "America/Edmonton"
 
-# World where the egg hunt runs. Empty string = all worlds (legacy behavior).
-# Gates player-spawning rolls and the action bar display.
-event-world: ""
-
-# --- Eggs ---
-# nexo-ids: list of Nexo furniture IDs for this tier.
-#   Admin mode picks one randomly when placing.
-#   Multiple IDs = visual variety with same reward pool.
-# weight: spawn weight for player-spawned eggs (higher = more common).
-# name: display name shown in chat on collection.
-eggs:
-  common:
-    nexo-ids:
-      - "orange_easter_egg"
-      - "pink_easter_egg"
-      - "blue_and_pink_easter_egg"
-      - "blue_easter_egg"
-    weight: 60
-    name: "&aEaster Egg"
-
-  uncommon:
-    nexo-ids:
-      - "daisy_easter_egg"
-    weight: 25
-    name: "&eSpecial Egg"
-
-  rare:
-    nexo-ids:
-      - "gold_easter_egg"
-      - "purple_and_green_easter_egg"
-      - "rainbow_easter_egg"
-    weight: 15
-    name: "&dSparkling Egg"
-
-# --- Claimed Egg ---
-# Nexo furniture ID shown to players who have already claimed an admin egg.
-# The real egg stays in the world -- claimed players see this texture instead.
-claimed-egg-id: "claimed_easter_egg"
-
-# --- Rewards ---
-# Item:    "material amount"  or  "material amount &cCustom Name"
-# Command: "cmd: some_command {player}"
-# Equal chance per line. Duplicate lines to weight.
-rewards:
-  common:
-    - "cookie 16"
-    - "golden_apple 1"
-    - "experience_bottle 8"
-    - "cmd: eco give {player} 100"
-
-  uncommon:
-    - "golden_apple 3"
-    - "diamond 2"
-    - "cmd: eco give {player} 500"
-    - "cmd: nexo give {player} decorative_bunny 1"
-
-  rare:
-    - "diamond 5"
-    - "enchanted_golden_apple 1"
-    - "cmd: eco give {player} 2000"
-    - "cmd: nexo give {player} spring_pickaxe 1"
-
-# --- Admin Hidden Mode ---
-# Manually placed Nexo furniture eggs with /egghunt wand.
-# These persist forever and can be claimed by every player once.
-# After claiming, the player sees the claimed-egg-id texture.
-admin-hidden:
+scheduler:
+  # Start and stop hunts from each theme's schedule. Turn off to only use /hunt start and /hunt stop.
   enabled: true
 
-# --- Player Spawning Mode ---
-# Invisible chickens that appear near players on a timer.
-# Despawn after claim or timeout. Single-use.
-player-spawning:
-  enabled: true
-  interval-seconds: 300
-  chance-per-player: 0.35
-  min-distance: 8
-  max-distance: 30
-  despawn-seconds: 180
-  max-active-eggs: 50
-  notify-player: true
-  particle: "ENCHANT"
-  particle-interval-ticks: 30
-  ambient-sound: "block.amethyst_block.chime"
-  sound-volume: 0.3
-  sound-pitch: 1.5
-  sound-interval-ticks: 100
-  # Verbose console logging for spawn rolls -- helps diagnose "I never see eggs spawn"
-  debug: false
-
-# --- Action Bar ---
-# Floating text shown above each player's hotbar with their admin-egg progress.
-# Only displays inside event-world (or all worlds if event-world is empty).
-# Tokens: {found} = your collected admin eggs, {total} = admin eggs currently in world
-action-bar:
-  enabled: true
-  update-ticks: 20
-  only-when-event-active: true
-  format: "&a&l{found}&7/&f{total} &eAdmin Eggs Found"
-
-# --- Break Effects ---
-break-effect:
-  sound: "entity.player.levelup"
-  particle: "TOTEM_OF_UNDYING"
-  particle-count: 25
-
-# --- Player Limits ---
 limits:
-  max-per-player: -1
-  cooldown-seconds: 3
+  # Minimum time between two finds by the same player, in milliseconds.
+  cooldown-ms: 750
+  # Max finds per player per season (-1 = no limit).
+  max-per-season: -1
 
-# --- Leaderboard ---
-leaderboard:
-  enabled: true
-  announce-top: 5
+rewards:
+  # Used for money rewards when Vault has no economy. {player} and {amount} are filled in.
+  money-command: "money give {player} {amount}"
+  # Write every reward to plugins/FindersKeepers/data/reward-log.csv
+  log: true
 
-# --- Messages ---
-# prefix: shown on admin/command messages
-# player-prefix: shown on player-facing messages (empty = no prefix)
+menus:
+  # auto = dialogs for Java players, chat for Bedrock players. dialog / chat = everyone.
+  mode: auto
+
+# Messages use MiniMessage (<green>, <b>, <gradient:...>); old &a codes still work.
+# A theme can override any message in its theme.yml under messages:.
+# Tokens: {prefix} {item} {items} {Item} {Items} {theme}, plus the ones listed per message.
+# An empty message ("") is not sent.
 messages:
-  prefix: "&8[&a&lEggHunt&8] "
-  player-prefix: ""
-  event-started: "&aThe Easter Egg Hunt has begun! Keep your eyes open..."
-  event-stopped: "&cThe Easter Egg Hunt has ended! Thanks for playing!"
-  egg-collected: "&aYou found a {egg_name}&a!"
-  prize-received: "&eYou received: &f{prize}"
-  already-claimed: "&7You've already collected this egg."
-  on-cooldown: "&cSlow down! Wait a moment."
-  limit-reached: "&cYou've hit the max eggs for this event!"
-  spawned-near: "&7&oYou sense something hidden nearby..."
-  egg-despawned: "&7&oNevermind... it seems to have disappeared."
-  not-active: "&cThe egg hunt is not currently active."
-  already-active: "&cThe egg hunt is already running!"
-  no-permission: "&cNo permission."
-  reload: "&aConfig reloaded."
-  wand-given: "&aEgg wand given! Right-click: place. Left-click: cycle tier. Sneak+right: remove."
-  wand-tier: "&eSelected: {tier}"
-  placed-admin-egg: "&aPlaced {tier} &aegg."
-  removed-admin-egg: "&cRemoved admin egg."
-  status: "&aEvent: {active} &8| &aAdmin: &f{admin_count} &8| &aPlayer: &f{player_count} &8| &aCollected: &f{total_collected}"
+  prefix: "<dark_gray>[<green>Finders Keepers</green>]</dark_gray> "
+  # {tier} {count} = finds this season, {found}/{total} = hidden ones
+  found: "{prefix}<green>You found a {tier}<green>!"
+  # {reward} {rarity}
+  reward-line: "<dark_gray> » {rarity} <dark_gray>- <white>{reward}"
+  reward-money: "<gold>{amount} coins"
+  reward-xp: "<green>{amount} XP"
+  # {player} {reward} {rarity} {tier}
+  reward-broadcast: "{prefix}<white>{player}</white> <gray>found {rarity} <white>{reward}</white><gray>!"
+  # {count}
+  milestone: "{prefix}<gold>Milestone! <yellow>{count} {items} found."
+  already-found: "{prefix}<gray>You already opened this {item}."
+  # {total}
+  all-found: "{prefix}<gold>You found every hidden {item}! <gray>({total}/{total})"
+  # {tier}
+  random-spawned: "<gray><i>You sense a {item} hidden nearby..."
+  # {max}
+  limit-reached: "{prefix}<red>You've found the most {items} allowed this season."
+  # {count}
+  claim-queued: "{prefix}<yellow>Your inventory is full. {count} reward(s) are waiting: <white>/hunt claim"
+  claim-reminder: "{prefix}<yellow>You have {count} reward(s) waiting. <white>/hunt claim"
+  claim-none: "{prefix}<gray>Nothing to claim."
+  # {given} {left}
+  claim-done: "{prefix}<green>Claimed {given} reward(s)."
+  claim-partial: "{prefix}<green>Claimed {given} reward(s). <yellow>{left} still waiting; make room and run /hunt claim again."
+  # {season} {total}
+  hunt-started: "{prefix}<green>The {theme} hunt has begun! <gray>Find hidden {items} and grab the ones that pop up near you. <white>/hunt"
+  hunt-ended: "{prefix}<gray>The {theme} hunt is over. Thanks for playing!"
+  # action bar when the theme has no hidden presents. {count}
+  action-bar-no-hidden: "<yellow>{count} <gray>{Items} found"
+  no-permission: "{prefix}<red>You don't have permission."
